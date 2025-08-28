@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  # Database container
+  database:
+    image: postgres:13-alpine
+    container_name: taskdb
+    environment:
+      POSTGRES_DB: taskdb
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    networks:
+      - app-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Backend API container
+  backend:
+    build: ./backend
+    container_name: task-backend
+    environment:
+      DB_HOST: database
+      DB_NAME: taskdb
+      DB_USER: postgres
+      DB_PASSWORD: password
+    ports:
+      - "5001:5000"
+    depends_on:
+      database:
+        condition: service_healthy
+    networks:
+      - app-network
+    volumes:
+      - ./backend:/app
+    restart: unless-stopped
+
+  # Frontend container
+  frontend:
+    build: ./frontend
+    container_name: task-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - app-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+
+networks:
+  app-network:
+    driver: bridge
